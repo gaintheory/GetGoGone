@@ -170,3 +170,10 @@ Key points (full detail in `docs/REDESIGN_2026-06.md`):
    Video wedge: Remotion per-vehicle vertical video, replacing the mock compiler.
 6. Staged deletions (inventory ingestion, leads tables, `eng.traineddata`) await the
    in-person session — nothing destructive done yet this pass.
+
+## 2026-12-17 — Stop the 30-second app refresh
+
+The topbar AI status check ran every 30 seconds in every open tab, hidden or not, and each answer re-rendered the whole app. Because `showToast` was a new function on every render, Brand Brain's load effect (which depends on `toast`) re-fetched from the server each time and overwrote unsaved edits, which matches the "refreshes like every 30 secs, doesn't save input" note in `docs/humanaudit`.
+
+- `showToast` is now stable (`useCallback`), so screens don't reload when the app re-renders.
+- The AI status check runs on load, every 5 minutes while the tab is visible, and when the tab comes back into view. Identical answers no longer re-render the app.

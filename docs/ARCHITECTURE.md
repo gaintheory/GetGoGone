@@ -91,7 +91,7 @@ Brand Brain:
 
 AI provider layer:
 - `src/lib/ai/ai-provider.ts` provides the first provider abstraction for local Ollama text generation and status checks.
-- `src/app/api/ai/status/route.ts` reports local AI health for the topbar indicator.
+- `src/app/api/ai/status/route.ts` reports local AI health for the topbar indicator. The app checks it on load, every 5 minutes while the tab is visible, and when the tab becomes visible again; hidden tabs make no calls.
 - `src/app/api/ai/generate-copy/route.ts` generates channel copy with the active client's Brand Brain. If Ollama is offline or generation fails, it returns a compliant rules-based fallback instead of failing the workflow.
 - `src/app/api/ai/compliance-check/route.ts` reviews generated copy with deterministic dealership-advertising rules first and local AI compliance review when available. It returns a pass, needs-review, or fail verdict with issue-level suggestions. Deterministic English and Spanish rule checks include exact match metadata so the review UI can highlight flagged phrases directly in the headline/body preview.
 - `src/app/api/ai/rewrite-copy/route.ts` rewrites failed copy toward compliance. Package Builder uses it in a bounded repair loop: generate, check, rewrite/check up to three times, then mark the generated output `hitl_required` if it still cannot pass.
