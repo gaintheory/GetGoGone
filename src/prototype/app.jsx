@@ -37,11 +37,14 @@ function App() {
   const activeClient = clients.find(client => client.id === activeClientId) || null;
 
   const nav = (screen, id = null) => setRoute({ screen, id });
-  const showToast = (msg) => {
+  // Kept stable across renders: screens list `toast` in effect dependencies,
+  // and a new function on every App render made Brand Brain reload from the
+  // server (wiping unsaved edits) each time the AI status check came back.
+  const showToast = React.useCallback((msg) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2400);
-  };
+  }, []);
 
   React.useEffect(() => {
     let active = true;
@@ -65,23 +68,39 @@ function App() {
     };
   }, []);
 
+  // AI status: check on load, every 5 minutes while the tab is on screen, and
+  // again when the tab comes back into view. Each check is a server call, so
+  // hidden tabs don't check, and an unchanged answer doesn't re-render the app.
   React.useEffect(() => {
     let active = true;
+    let lastJson = "";
+    const apply = (status) => {
+      const json = JSON.stringify(status);
+      if (!active || json === lastJson) return;
+      lastJson = json;
+      setAiStatus(status);
+    };
     const loadAiStatus = () => {
+      if (document.visibilityState === "hidden") return;
       fetch("/api/ai/status")
         .then(res => res.json())
         .then(payload => {
-          if (active && payload?.ok) setAiStatus(payload.status);
+          if (payload?.ok) apply(payload.status);
         })
         .catch(() => {
-          if (active) setAiStatus({ provider: "local", online: false, model: "unknown", error: "AI status unavailable" });
+          apply({ provider: "local", online: false, model: "unknown", error: "AI status unavailable" });
         });
     };
     loadAiStatus();
-    const timer = window.setInterval(loadAiStatus, 30000);
+    const timer = window.setInterval(loadAiStatus, 5 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadAiStatus();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
